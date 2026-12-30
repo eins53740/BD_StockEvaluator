@@ -37,7 +37,9 @@ class MockContainer:
     def logs(self) -> bytes:
         return b""
 
-    def stop(self, timeout: int | float | None = None) -> None:  # pragma: no cover - noop
+    def stop(
+        self, timeout: int | float | None = None
+    ) -> None:  # pragma: no cover - noop
         self.status = "exited"
 
     def remove(self, force: bool = False) -> None:  # pragma: no cover - noop
@@ -50,7 +52,9 @@ class MockContainerCollection:
     def __init__(self) -> None:
         self._created: list[MockContainer] = []
 
-    def run(self, image: str, command: str | None = None, **kwargs: Any) -> MockContainer:
+    def run(
+        self, image: str, command: str | None = None, **kwargs: Any
+    ) -> MockContainer:
         container = MockContainer(
             image=image,
             command=command,
@@ -78,7 +82,9 @@ class MockImageCollection:
     def __init__(self) -> None:
         self._builds: list[dict[str, Any]] = []
 
-    def build(self, path: str = ".", tag: str | None = None, **kwargs: Any) -> tuple[list[dict[str, Any]], MockImage]:
+    def build(
+        self, path: str = ".", tag: str | None = None, **kwargs: Any
+    ) -> tuple[list[dict[str, Any]], MockImage]:
         record = {"path": path, "tag": tag, "options": kwargs}
         self._builds.append(record)
         image = MockImage(tags=[tag or "mock:latest"])

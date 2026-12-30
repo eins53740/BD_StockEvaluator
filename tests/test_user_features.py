@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import json
-import sqlite3
-import tempfile
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -38,6 +33,7 @@ def client():
 # Auth / header validation
 # ---------------------------------------------------------------------------
 
+
 class TestAnonymousAuth:
     def test_missing_client_id_returns_400(self, client):
         resp = client.get("/user/watchlist")
@@ -56,6 +52,7 @@ class TestAnonymousAuth:
 # ---------------------------------------------------------------------------
 # Watchlist Endpoints (E13)
 # ---------------------------------------------------------------------------
+
 
 class TestWatchlist:
     def test_add_ticker(self, client):
@@ -122,6 +119,7 @@ class TestWatchlist:
 # ---------------------------------------------------------------------------
 # Portfolio Endpoints (E14)
 # ---------------------------------------------------------------------------
+
 
 class TestPortfolio:
     def test_add_holding(self, client):
@@ -265,6 +263,7 @@ class TestPortfolio:
 # Pattern Recognition Endpoint (E22)
 # ---------------------------------------------------------------------------
 
+
 class TestPatterns:
     @patch("bd_stockevaluator.analysis.epic3.Epic3TechnicalAnalyzer")
     def test_patterns_success(self, mock_analyzer_cls, client):
@@ -277,12 +276,14 @@ class TestPatterns:
         mock_instance.generate_signal.return_value = {"action": "HOLD", "score": 5}
 
         # Provide a small dataframe for candlestick detection
-        df = pd.DataFrame({
-            "Open": [100, 101, 102],
-            "High": [105, 106, 107],
-            "Low": [98, 99, 100],
-            "Close": [103, 104, 105],
-        })
+        df = pd.DataFrame(
+            {
+                "Open": [100, 101, 102],
+                "High": [105, 106, 107],
+                "Low": [98, 99, 100],
+                "Close": [103, 104, 105],
+            }
+        )
         mock_instance._df = df
 
         resp = client.get("/user/patterns/AAPL")
@@ -302,6 +303,7 @@ class TestPatterns:
 # Natural Language Screener Endpoint (E19)
 # ---------------------------------------------------------------------------
 
+
 class TestScreener:
     def test_screener_no_api_key_returns_503(self, client, monkeypatch):
         monkeypatch.delenv("GROQ_API_KEY", raising=False)
@@ -313,7 +315,9 @@ class TestScreener:
 
     @patch("bd_stockevaluator.api.user_features._build_stock_universe")
     @patch("bd_stockevaluator.analysis.epic8_ai_layer.NaturalLanguageScreener")
-    def test_screener_success(self, mock_screener_cls, mock_universe, client, monkeypatch):
+    def test_screener_success(
+        self, mock_screener_cls, mock_universe, client, monkeypatch
+    ):
         monkeypatch.setenv("GROQ_API_KEY", "test-key")
         mock_universe.return_value = [
             {"ticker": "AAPL", "sector": "Technology", "roe": 0.25},
@@ -351,6 +355,7 @@ class TestScreener:
 # Sentiment Analysis Endpoint (E21)
 # ---------------------------------------------------------------------------
 
+
 class TestSentiment:
     @patch("bd_stockevaluator.api.user_features.yf")
     def test_sentiment_no_news(self, yf_mock, client):
@@ -370,8 +375,16 @@ class TestSentiment:
         monkeypatch.delenv("GROQ_API_KEY", raising=False)
         mock_ticker = MagicMock()
         mock_ticker.news = [
-            {"title": "Apple beats earnings", "publisher": "Reuters", "link": "https://example.com"},
-            {"title": "iPhone sales surge", "publisher": "Bloomberg", "link": "https://example.com"},
+            {
+                "title": "Apple beats earnings",
+                "publisher": "Reuters",
+                "link": "https://example.com",
+            },
+            {
+                "title": "iPhone sales surge",
+                "publisher": "Bloomberg",
+                "link": "https://example.com",
+            },
         ]
         yf_mock.Ticker.return_value = mock_ticker
 
@@ -392,10 +405,12 @@ class TestSentiment:
 # Flask App - HTMX and Search Endpoints (E4)
 # ---------------------------------------------------------------------------
 
+
 class TestFlaskEndpoints:
     @pytest.fixture
     def flask_client(self):
         from bd_stockevaluator.app import app as flask_app
+
         flask_app.config["TESTING"] = True
         return flask_app.test_client()
 
