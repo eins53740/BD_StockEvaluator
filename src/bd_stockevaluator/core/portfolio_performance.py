@@ -8,12 +8,15 @@ exercise the full calculation stack without network access.
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from typing import Dict, Optional
 
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -82,8 +85,8 @@ def compute_performance_metrics(
     portfolio_series:
         Series of portfolio valuations indexed by ``DatetimeIndex``.
     benchmark_series:
-        Matching benchmark valuations. When omitted, benchmark metrics default
-        to zero.
+        Matching benchmark valuations. When omitted, or when it shares no dates
+        with the portfolio, benchmark metrics default to zero.
     """
 
     portfolio = _prepare_series(portfolio_series)
@@ -92,8 +95,12 @@ def compute_performance_metrics(
         joined = pd.concat(
             [portfolio, benchmark.rename("benchmark")], axis=1, join="inner"
         ).dropna()
-        portfolio = joined.iloc[:, 0]
-        benchmark = joined.iloc[:, 1]
+        if joined.empty:
+            logger.warning("Benchmark ignored: it shares no dates with the portfolio.")
+            benchmark = None
+        else:
+            portfolio = joined.iloc[:, 0]
+            benchmark = joined.iloc[:, 1]
     else:
         benchmark = None
 
