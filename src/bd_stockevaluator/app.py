@@ -229,9 +229,13 @@ def evaluate_htmx():
     """HTMX endpoint: returns the results partial HTML fragment."""
     ticker_symbol = request.form.get("ticker", "").upper().strip()
     if not ticker_symbol:
-        return '<div class="flash-error" role="alert">Please enter a stock ticker.</div>'
+        return (
+            '<div class="flash-error" role="alert">Please enter a stock ticker.</div>'
+        )
     if not _TICKER_RE.fullmatch(ticker_symbol):
-        return '<div class="flash-error" role="alert">Invalid ticker symbol format.</div>'
+        return (
+            '<div class="flash-error" role="alert">Invalid ticker symbol format.</div>'
+        )
 
     try:
         analysis = analysis_service.analyze(ticker_symbol)

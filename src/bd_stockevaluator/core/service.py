@@ -60,10 +60,30 @@ try:
     import bleach as _bleach
 
     _SAFE_TAGS = [
-        "p", "h1", "h2", "h3", "h4", "h5", "h6",
-        "ul", "ol", "li", "strong", "em", "code", "pre",
-        "table", "thead", "tbody", "tr", "th", "td",
-        "br", "a", "blockquote", "hr",
+        "p",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "ul",
+        "ol",
+        "li",
+        "strong",
+        "em",
+        "code",
+        "pre",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
+        "br",
+        "a",
+        "blockquote",
+        "hr",
     ]
     _SAFE_ATTRS = {"a": ["href", "title"]}
 except Exception:  # bleach optional
@@ -84,6 +104,7 @@ except Exception:  # Markdown optional
 
     def _md_to_html(text: str) -> str:
         import html as _html
+
         return f"<pre>{_html.escape(text or '')}</pre>"
 
 

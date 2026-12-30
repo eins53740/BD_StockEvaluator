@@ -158,6 +158,21 @@ def test_compute_performance_metrics_portfolio_beats_benchmark():
     assert pytest.approx(metrics["beta"], rel=1e-4) == 1.109818
 
 
+def test_compute_performance_metrics_ignores_benchmark_without_shared_dates(caplog):
+    portfolio = pd.Series(
+        [100, 110], index=pd.to_datetime(["2025-01-01", "2025-12-31"])
+    )
+    benchmark = pd.Series([50, 55], index=pd.to_datetime(["2024-01-01", "2024-12-31"]))
+
+    metrics = compute_performance_metrics(portfolio, benchmark)
+
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "shares no dates with the portfolio" in warnings[0].getMessage()
+    assert metrics == compute_performance_metrics(portfolio)
+    assert metrics["cagr"] == pytest.approx(1.1 ** (365 / 364) - 1)
+
+
 def test_generate_portfolio_report_writes_pdf_and_email(tmp_path: Path):
     snapshot = PortfolioSnapshot(
         positions=[

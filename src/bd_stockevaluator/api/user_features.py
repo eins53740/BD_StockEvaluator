@@ -11,12 +11,11 @@ import io
 import json
 import re
 import sqlite3
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile, File, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
 
 import yfinance as yf
@@ -88,8 +87,12 @@ def _get_client_id(x_client_id: Optional[str] = Header(None)) -> str:
 # Pydantic Models
 # ---------------------------------------------------------------------------
 
+
 class WatchlistRule(BaseModel):
-    path: str = Field(..., description="Dot-path into analysis payload, e.g. 'risk_assessment.overall_risk_score'")
+    path: str = Field(
+        ...,
+        description="Dot-path into analysis payload, e.g. 'risk_assessment.overall_risk_score'",
+    )
     operator: str = Field(..., description="Comparison operator: >=, >, <=, <, ==, !=")
     value: float
     message: str = ""
@@ -135,7 +138,10 @@ class PortfolioHolding(BaseModel):
 
 
 class ScreenRequest(BaseModel):
-    query: str = Field(..., description="Natural language screening query, e.g. 'tech stocks with ROE > 20%'")
+    query: str = Field(
+        ...,
+        description="Natural language screening query, e.g. 'tech stocks with ROE > 20%'",
+    )
 
 
 class SentimentResult(BaseModel):
@@ -149,6 +155,7 @@ class SentimentResult(BaseModel):
 # Watchlist Endpoints (E13)
 # ---------------------------------------------------------------------------
 
+
 def _validate_ticker(raw: str) -> str:
     """Validate and normalize a ticker symbol."""
     ticker = raw.upper().strip()
@@ -160,7 +167,9 @@ def _validate_ticker(raw: str) -> str:
 
 
 @router.post("/watchlist", response_model=WatchlistEntry)
-def add_to_watchlist(req: WatchlistAddRequest, client_id: str = Depends(_get_client_id)):
+def add_to_watchlist(
+    req: WatchlistAddRequest, client_id: str = Depends(_get_client_id)
+):
     ticker = _validate_ticker(req.ticker)
     if not ticker:
         raise HTTPException(status_code=400, detail="Ticker is required.")
@@ -169,20 +178,30 @@ def add_to_watchlist(req: WatchlistAddRequest, client_id: str = Depends(_get_cli
     try:
         db.execute(
             "INSERT INTO watchlist (client_id, ticker, channels, rules, created_at) VALUES (?, ?, ?, ?, ?)",
-            (client_id, ticker, json.dumps(req.channels), json.dumps([r.model_dump() for r in req.rules]), now),
+            (
+                client_id,
+                ticker,
+                json.dumps(req.channels),
+                json.dumps([r.model_dump() for r in req.rules]),
+                now,
+            ),
         )
         db.commit()
         row = db.execute(
-            "SELECT * FROM watchlist WHERE client_id = ? AND ticker = ?", (client_id, ticker)
+            "SELECT * FROM watchlist WHERE client_id = ? AND ticker = ?",
+            (client_id, ticker),
         ).fetchone()
         return WatchlistEntry(
-            id=row["id"], ticker=row["ticker"],
+            id=row["id"],
+            ticker=row["ticker"],
             channels=json.loads(row["channels"]),
             rules=[WatchlistRule(**r) for r in json.loads(row["rules"])],
             created_at=row["created_at"],
         )
     except sqlite3.IntegrityError:
-        raise HTTPException(status_code=409, detail=f"{ticker} is already in your watchlist.")
+        raise HTTPException(
+            status_code=409, detail=f"{ticker} is already in your watchlist."
+        )
     finally:
         db.close()
 
@@ -192,11 +211,13 @@ def list_watchlist(client_id: str = Depends(_get_client_id)):
     db = _get_db()
     try:
         rows = db.execute(
-            "SELECT * FROM watchlist WHERE client_id = ? ORDER BY created_at DESC", (client_id,)
+            "SELECT * FROM watchlist WHERE client_id = ? ORDER BY created_at DESC",
+            (client_id,),
         ).fetchall()
         return [
             WatchlistEntry(
-                id=r["id"], ticker=r["ticker"],
+                id=r["id"],
+                ticker=r["ticker"],
                 channels=json.loads(r["channels"]),
                 rules=[WatchlistRule(**rule) for rule in json.loads(r["rules"])],
                 created_at=r["created_at"],
@@ -212,11 +233,14 @@ def remove_from_watchlist(ticker: str, client_id: str = Depends(_get_client_id))
     db = _get_db()
     try:
         result = db.execute(
-            "DELETE FROM watchlist WHERE client_id = ? AND ticker = ?", (client_id, ticker.upper())
+            "DELETE FROM watchlist WHERE client_id = ? AND ticker = ?",
+            (client_id, ticker.upper()),
         )
         db.commit()
         if result.rowcount == 0:
-            raise HTTPException(status_code=404, detail=f"{ticker.upper()} not found in watchlist.")
+            raise HTTPException(
+                status_code=404, detail=f"{ticker.upper()} not found in watchlist."
+            )
         return {"status": "removed", "ticker": ticker.upper()}
     finally:
         db.close()
@@ -227,7 +251,9 @@ def evaluate_watchlist(client_id: str = Depends(_get_client_id)):
     """Run analysis on all watchlist tickers and evaluate alert rules."""
     db = _get_db()
     try:
-        rows = db.execute("SELECT * FROM watchlist WHERE client_id = ?", (client_id,)).fetchall()
+        rows = db.execute(
+            "SELECT * FROM watchlist WHERE client_id = ?", (client_id,)
+        ).fetchall()
     finally:
         db.close()
 
@@ -251,7 +277,9 @@ def evaluate_watchlist(client_id: str = Depends(_get_client_id)):
     analysis_results = {}
     for ticker in tickers:
         try:
-            analysis_results[ticker] = _analysis_service.analyze(ticker, include_opinion=False)
+            analysis_results[ticker] = _analysis_service.analyze(
+                ticker, include_opinion=False
+            )
         except Exception:
             continue
 
@@ -275,24 +303,40 @@ def evaluate_watchlist(client_id: str = Depends(_get_client_id)):
 # Portfolio Endpoints (E14)
 # ---------------------------------------------------------------------------
 
+
 @router.post("/portfolio", response_model=PortfolioHolding)
 def add_holding(req: PortfolioAddRequest, client_id: str = Depends(_get_client_id)):
     ticker = _validate_ticker(req.ticker)
     if not ticker or req.quantity <= 0:
-        raise HTTPException(status_code=400, detail="Valid ticker and positive quantity required.")
+        raise HTTPException(
+            status_code=400, detail="Valid ticker and positive quantity required."
+        )
     now = datetime.now(timezone.utc).isoformat()
     db = _get_db()
     try:
         db.execute(
             "INSERT INTO portfolio_holdings (client_id, ticker, quantity, buy_price, buy_date, currency, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (client_id, ticker, req.quantity, req.buy_price, req.buy_date, req.currency, now, now),
+            (
+                client_id,
+                ticker,
+                req.quantity,
+                req.buy_price,
+                req.buy_date,
+                req.currency,
+                now,
+                now,
+            ),
         )
         db.commit()
         row_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
         return PortfolioHolding(
-            id=row_id, ticker=ticker, quantity=req.quantity,
-            buy_price=req.buy_price, buy_date=req.buy_date,
-            currency=req.currency, created_at=now,
+            id=row_id,
+            ticker=ticker,
+            quantity=req.quantity,
+            buy_price=req.buy_price,
+            buy_date=req.buy_date,
+            currency=req.currency,
+            created_at=now,
         )
     finally:
         db.close()
@@ -303,13 +347,18 @@ def list_holdings(client_id: str = Depends(_get_client_id)):
     db = _get_db()
     try:
         rows = db.execute(
-            "SELECT * FROM portfolio_holdings WHERE client_id = ? ORDER BY created_at DESC", (client_id,)
+            "SELECT * FROM portfolio_holdings WHERE client_id = ? ORDER BY created_at DESC",
+            (client_id,),
         ).fetchall()
         return [
             PortfolioHolding(
-                id=r["id"], ticker=r["ticker"], quantity=r["quantity"],
-                buy_price=r["buy_price"], buy_date=r["buy_date"],
-                currency=r["currency"], created_at=r["created_at"],
+                id=r["id"],
+                ticker=r["ticker"],
+                quantity=r["quantity"],
+                buy_price=r["buy_price"],
+                buy_date=r["buy_date"],
+                currency=r["currency"],
+                created_at=r["created_at"],
             )
             for r in rows
         ]
@@ -318,11 +367,16 @@ def list_holdings(client_id: str = Depends(_get_client_id)):
 
 
 @router.put("/portfolio/{holding_id}", response_model=PortfolioHolding)
-def update_holding(holding_id: int, req: PortfolioUpdateRequest, client_id: str = Depends(_get_client_id)):
+def update_holding(
+    holding_id: int,
+    req: PortfolioUpdateRequest,
+    client_id: str = Depends(_get_client_id),
+):
     db = _get_db()
     try:
         existing = db.execute(
-            "SELECT * FROM portfolio_holdings WHERE id = ? AND client_id = ?", (holding_id, client_id)
+            "SELECT * FROM portfolio_holdings WHERE id = ? AND client_id = ?",
+            (holding_id, client_id),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Holding not found.")
@@ -343,19 +397,30 @@ def update_holding(holding_id: int, req: PortfolioUpdateRequest, client_id: str 
         # Allowlist column names to prevent SQL injection via dynamic SET clause
         invalid_cols = set(updates.keys()) - _ALLOWED_HOLDING_COLUMNS
         if invalid_cols:
-            raise HTTPException(status_code=400, detail=f"Invalid fields: {invalid_cols}")
+            raise HTTPException(
+                status_code=400, detail=f"Invalid fields: {invalid_cols}"
+            )
 
         updates["updated_at"] = datetime.now(timezone.utc).isoformat()
         set_clause = ", ".join(f"{k} = ?" for k in updates)
         values = list(updates.values()) + [holding_id, client_id]
-        db.execute(f"UPDATE portfolio_holdings SET {set_clause} WHERE id = ? AND client_id = ?", values)
+        db.execute(
+            f"UPDATE portfolio_holdings SET {set_clause} WHERE id = ? AND client_id = ?",
+            values,
+        )
         db.commit()
 
-        row = db.execute("SELECT * FROM portfolio_holdings WHERE id = ?", (holding_id,)).fetchone()
+        row = db.execute(
+            "SELECT * FROM portfolio_holdings WHERE id = ?", (holding_id,)
+        ).fetchone()
         return PortfolioHolding(
-            id=row["id"], ticker=row["ticker"], quantity=row["quantity"],
-            buy_price=row["buy_price"], buy_date=row["buy_date"],
-            currency=row["currency"], created_at=row["created_at"],
+            id=row["id"],
+            ticker=row["ticker"],
+            quantity=row["quantity"],
+            buy_price=row["buy_price"],
+            buy_date=row["buy_date"],
+            currency=row["currency"],
+            created_at=row["created_at"],
         )
     finally:
         db.close()
@@ -366,7 +431,8 @@ def remove_holding(holding_id: int, client_id: str = Depends(_get_client_id)):
     db = _get_db()
     try:
         result = db.execute(
-            "DELETE FROM portfolio_holdings WHERE id = ? AND client_id = ?", (holding_id, client_id)
+            "DELETE FROM portfolio_holdings WHERE id = ? AND client_id = ?",
+            (holding_id, client_id),
         )
         db.commit()
         if result.rowcount == 0:
@@ -387,7 +453,10 @@ def import_portfolio_csv(
 
     raw_bytes = file.file.read()
     if len(raw_bytes) > _MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail=f"File too large. Maximum size is {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+        raise HTTPException(
+            status_code=413,
+            detail=f"File too large. Maximum size is {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
     content = raw_bytes.decode("utf-8")
     reader = csv.DictReader(io.StringIO(content))
 
@@ -442,30 +511,38 @@ def portfolio_performance(client_id: str = Depends(_get_client_id)):
         total_cost += cost
         try:
             info = yf.Ticker(ticker).info
-            price = info.get("currentPrice") or info.get("regularMarketPrice") or r["buy_price"]
+            price = (
+                info.get("currentPrice")
+                or info.get("regularMarketPrice")
+                or r["buy_price"]
+            )
         except Exception:
             price = r["buy_price"]
 
         value = price * qty
         total_value += value
         gain = value - cost
-        holdings.append({
-            "ticker": ticker,
-            "quantity": qty,
-            "buy_price": r["buy_price"],
-            "current_price": round(price, 2),
-            "cost_basis": round(cost, 2),
-            "market_value": round(value, 2),
-            "gain": round(gain, 2),
-            "gain_pct": round((gain / cost) * 100, 2) if cost else 0,
-        })
+        holdings.append(
+            {
+                "ticker": ticker,
+                "quantity": qty,
+                "buy_price": r["buy_price"],
+                "current_price": round(price, 2),
+                "cost_basis": round(cost, 2),
+                "market_value": round(value, 2),
+                "gain": round(gain, 2),
+                "gain_pct": round((gain / cost) * 100, 2) if cost else 0,
+            }
+        )
 
     total_gain = total_value - total_cost
     return {
         "total_cost": round(total_cost, 2),
         "total_value": round(total_value, 2),
         "total_gain": round(total_gain, 2),
-        "total_gain_pct": round((total_gain / total_cost) * 100, 2) if total_cost else 0,
+        "total_gain_pct": (
+            round((total_gain / total_cost) * 100, 2) if total_cost else 0
+        ),
         "holdings": holdings,
     }
 
@@ -473,6 +550,7 @@ def portfolio_performance(client_id: str = Depends(_get_client_id)):
 # ---------------------------------------------------------------------------
 # Pattern Recognition Endpoint (E22)
 # ---------------------------------------------------------------------------
+
 
 @router.get("/patterns/{ticker}")
 def get_patterns(ticker: str):
@@ -531,11 +609,15 @@ def _detect_candlestick_patterns(analyzer) -> List[Dict[str, Any]]:
 
         # Hammer: small body at top, long lower shadow (bullish reversal)
         elif body_ratio < 0.35 and lower_shadow > 2 * body and upper_shadow < body:
-            patterns_found.append({"index": i, "pattern": "Hammer", "signal": "bullish"})
+            patterns_found.append(
+                {"index": i, "pattern": "Hammer", "signal": "bullish"}
+            )
 
         # Shooting Star: small body at bottom, long upper shadow (bearish reversal)
         elif body_ratio < 0.35 and upper_shadow > 2 * body and lower_shadow < body:
-            patterns_found.append({"index": i, "pattern": "Shooting Star", "signal": "bearish"})
+            patterns_found.append(
+                {"index": i, "pattern": "Shooting Star", "signal": "bearish"}
+            )
 
         # Bullish Engulfing
         if (
@@ -546,7 +628,9 @@ def _detect_candlestick_patterns(analyzer) -> List[Dict[str, Any]]:
             and c[i] >= o[i - 1]  # closes at or above prev open
             and body > prev_body
         ):
-            patterns_found.append({"index": i, "pattern": "Bullish Engulfing", "signal": "bullish"})
+            patterns_found.append(
+                {"index": i, "pattern": "Bullish Engulfing", "signal": "bullish"}
+            )
 
         # Bearish Engulfing
         if (
@@ -557,7 +641,9 @@ def _detect_candlestick_patterns(analyzer) -> List[Dict[str, Any]]:
             and c[i] <= o[i - 1]  # closes at or below prev open
             and body > prev_body
         ):
-            patterns_found.append({"index": i, "pattern": "Bearish Engulfing", "signal": "bearish"})
+            patterns_found.append(
+                {"index": i, "pattern": "Bearish Engulfing", "signal": "bearish"}
+            )
 
     # Return only the most recent patterns (last 20 trading days)
     recent = [p for p in patterns_found if p["index"] >= len(df) - 20]
@@ -568,6 +654,7 @@ def _detect_candlestick_patterns(analyzer) -> List[Dict[str, Any]]:
 # Natural Language Screener Endpoint (E19)
 # ---------------------------------------------------------------------------
 
+
 @router.post("/screen")
 def screen_stocks(req: ScreenRequest):
     """Screen stocks using natural language query."""
@@ -575,7 +662,10 @@ def screen_stocks(req: ScreenRequest):
 
     api_key = os.environ.get("GROQ_API_KEY", "")
     if not api_key:
-        raise HTTPException(status_code=503, detail="GROQ_API_KEY not configured. Screener requires an LLM API key.")
+        raise HTTPException(
+            status_code=503,
+            detail="GROQ_API_KEY not configured. Screener requires an LLM API key.",
+        )
 
     try:
         from ..analysis.epic8_ai_layer import NaturalLanguageScreener
@@ -585,10 +675,18 @@ def screen_stocks(req: ScreenRequest):
         # Build stock universe from cached fundamentals
         stock_universe = _build_stock_universe()
         if not stock_universe:
-            return {"query": req.query, "results": [], "message": "No cached stock data available. Evaluate some tickers first."}
+            return {
+                "query": req.query,
+                "results": [],
+                "message": "No cached stock data available. Evaluate some tickers first.",
+            }
 
         results = screener.screen(req.query, stock_universe)
-        return {"query": req.query, "results": results[:20], "total_universe": len(stock_universe)}
+        return {
+            "query": req.query,
+            "results": results[:20],
+            "total_universe": len(stock_universe),
+        }
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -602,14 +700,18 @@ def _build_stock_universe() -> List[Dict[str, Any]]:
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
-        rows = conn.execute("SELECT ticker, raw_json FROM fundamentals_snapshot").fetchall()
+        rows = conn.execute(
+            "SELECT ticker, raw_json FROM fundamentals_snapshot"
+        ).fetchall()
         stocks = []
         for r in rows:
             try:
                 data = json.loads(r["raw_json"])
                 stock = {
                     "ticker": r["ticker"],
-                    "company_name": data.get("longName") or data.get("shortName") or r["ticker"],
+                    "company_name": data.get("longName")
+                    or data.get("shortName")
+                    or r["ticker"],
                     "sector": data.get("sector", ""),
                     "industry": data.get("industry", ""),
                     "market_cap": data.get("marketCap", 0),
@@ -619,7 +721,8 @@ def _build_stock_universe() -> List[Dict[str, Any]]:
                     "revenue_growth": data.get("revenueGrowth"),
                     "profit_margin": data.get("profitMargins"),
                     "dividend_yield": data.get("dividendYield"),
-                    "current_price": data.get("currentPrice") or data.get("regularMarketPrice"),
+                    "current_price": data.get("currentPrice")
+                    or data.get("regularMarketPrice"),
                 }
                 stocks.append(stock)
             except (json.JSONDecodeError, KeyError):
@@ -632,6 +735,7 @@ def _build_stock_universe() -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # Sentiment Analysis Endpoint (E21)
 # ---------------------------------------------------------------------------
+
 
 @router.get("/sentiment/{ticker}", response_model=SentimentResult)
 def get_sentiment(ticker: str):
@@ -646,7 +750,9 @@ def get_sentiment(ticker: str):
 
     if not news:
         return SentimentResult(
-            ticker=ticker, overall_score=0.5, label="Neutral",
+            ticker=ticker,
+            overall_score=0.5,
+            label="Neutral",
             headlines=[{"title": "No recent news available", "score": 0.5}],
         )
 
@@ -669,12 +775,18 @@ def get_sentiment(ticker: str):
                 score = model.get_sentiment_score(title)
             except Exception:
                 pass
-        scored_headlines.append({
-            "title": title,
-            "score": round(score, 3),
-            "publisher": article.get("publisher") or article.get("content", {}).get("provider", {}).get("displayName", ""),
-            "link": article.get("link") or article.get("content", {}).get("clickThroughUrl", {}).get("url", ""),
-        })
+        scored_headlines.append(
+            {
+                "title": title,
+                "score": round(score, 3),
+                "publisher": article.get("publisher")
+                or article.get("content", {})
+                .get("provider", {})
+                .get("displayName", ""),
+                "link": article.get("link")
+                or article.get("content", {}).get("clickThroughUrl", {}).get("url", ""),
+            }
+        )
 
     if scored_headlines:
         avg_score = sum(h["score"] for h in scored_headlines) / len(scored_headlines)

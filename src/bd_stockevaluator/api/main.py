@@ -137,7 +137,9 @@ def evaluate(request: EvaluateRequest) -> Dict[str, Any]:
         )
     except Exception as exc:
         logger.exception("Analysis failed for %s", ticker)
-        raise HTTPException(status_code=502, detail="Analysis failed. Please try again later.") from exc
+        raise HTTPException(
+            status_code=502, detail="Analysis failed. Please try again later."
+        ) from exc
 
     path = _serialize_path(analysis.get("path", []))
     payload = {
@@ -155,7 +157,9 @@ def get_features(ticker: str) -> Dict[str, Any]:
         analysis = analysis_service.analyze(normalised, include_opinion=False)
     except Exception as exc:
         logger.exception("Feature fetch failed for %s", normalised)
-        raise HTTPException(status_code=502, detail="Analysis failed. Please try again later.") from exc
+        raise HTTPException(
+            status_code=502, detail="Analysis failed. Please try again later."
+        ) from exc
 
     subset = {
         "ticker": normalised,
@@ -175,7 +179,9 @@ def get_sync_payload(ticker: str) -> Dict[str, Any]:
         payload = analysis_service.build_sync_payload(normalised)
     except Exception as exc:
         logger.exception("Sync payload failed for %s", normalised)
-        raise HTTPException(status_code=502, detail="Sync failed. Please try again later.") from exc
+        raise HTTPException(
+            status_code=502, detail="Sync failed. Please try again later."
+        ) from exc
     return jsonable_encoder(payload)
 
 
