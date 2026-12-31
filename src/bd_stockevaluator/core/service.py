@@ -8,6 +8,7 @@ reused by alternative backends (e.g., FastAPI) and future Android integrations.
 from __future__ import annotations
 
 import os
+import sys
 import json
 import textwrap
 import re
@@ -42,6 +43,22 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 ENV_PATH = PROJECT_ROOT / ".env"
+
+
+def _resolve_references(env_path: Path) -> None:
+    """Fill `KEY=${KEY}` lines of .env from Bitwarden (.scripts/env_secrets.py)."""
+    if not env_path.exists() or "=${" not in env_path.read_text(encoding="utf-8"):
+        return
+    sys.path += ["C:/Github/.scripts", "D:/Github/.scripts"]
+    from env_secrets import load
+
+    for key, value in load(env_path).items():
+        # a caller's own load_dotenv may already have set the bare reference
+        if os.environ.get(key) in (None, "${" + key + "}"):
+            os.environ[key] = value
+
+
+_resolve_references(ENV_PATH)
 load_dotenv(ENV_PATH, override=False)
 
 try:
