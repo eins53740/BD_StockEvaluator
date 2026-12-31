@@ -46,14 +46,15 @@ ENV_PATH = PROJECT_ROOT / ".env"
 
 
 def _resolve_references(env_path: Path) -> None:
-    """Fill `KEY=${KEY}` lines of .env from Bitwarden (.scripts/env_secrets.py) before dotenv reads the file."""
+    """Fill `KEY=${KEY}` lines of .env from Bitwarden (.scripts/env_secrets.py)."""
     if not env_path.exists() or "=${" not in env_path.read_text(encoding="utf-8"):
         return
     sys.path += ["C:/Github/.scripts", "D:/Github/.scripts"]
     from env_secrets import load
 
     for key, value in load(env_path).items():
-        if os.environ.get(key) in (None, "${" + key + "}"):  # a caller's load_dotenv may have set the reference
+        # a caller's own load_dotenv may already have set the bare reference
+        if os.environ.get(key) in (None, "${" + key + "}"):
             os.environ[key] = value
 
 
